@@ -2,6 +2,12 @@
 
 All notable changes for this project are described in this file. Release tags refer to the app and automation as shipped in the repository at that commit.
 
+## [Unreleased]
+
+### Fixed
+
+- **macOS app icon**: removed the opaque white outer background and added transparent padding so the icon no longer shows white borders in the Dock.
+
 ## [1.3.0] — 2026-10-28
 
 ### Fixed
