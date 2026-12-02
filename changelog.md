@@ -4,6 +4,10 @@ All notable changes for this project are described in this file. Release tags re
 
 ## [Unreleased]
 
+### Changed
+
+- **GitHub Actions**: upgraded checkout to v7.0.1 and release publishing to v3.0.5, pinning both actions to full commit hashes.
+
 ### Fixed
 
 - **macOS app icon**: removed the opaque white outer background and added transparent padding so the icon no longer shows white borders in the Dock.
