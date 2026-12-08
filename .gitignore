@@ -1,6 +1,2 @@
 .DS_Store
-.build/
-.swiftpm/
-*.app
-GhDashboard.zip
-GhDashboard.dmg
+/target/
