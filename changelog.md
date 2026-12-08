@@ -13,6 +13,10 @@ All notable changes for this project are described in this file. Release tags re
 - **Per-platform default paths**: config in `$XDG_CONFIG_HOME` / `~/.config/gh-dashboard` (`%APPDATA%\gh-dashboard` on Windows); cache in the platform data dir. The existing `config.toml` and the macOS `snapshot.json` keep working unchanged.
 - CI runs format, clippy and tests on Linux, macOS and Windows.
 
+### Changed
+
+- **GitHub Actions**: pinned `actions/checkout` in CI to the full commit hash of v7.0.1.
+
 ### Removed
 
 - The SwiftUI macOS app, its Swift package, `.app` bundling and signing scripts, and the release workflow that built them.
