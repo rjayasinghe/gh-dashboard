@@ -185,7 +185,7 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt
 ```
 
-CI runs these on Linux, macOS and Windows.
+CI runs these on Linux and Windows.
 
 | Module | Role |
 |---|---|
