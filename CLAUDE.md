@@ -5,60 +5,63 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-# Run tests (requires Command Line Tools only — no Xcode needed)
-swift test
+cargo test                                    # all tests (unit + ratatui TestBackend render tests)
+cargo test config::                           # a module / single test by name filter
+cargo clippy --all-targets -- -D warnings     # CI enforces warnings as errors
+cargo fmt                                     # CI runs `cargo fmt --check`
+cargo run --release                           # run the TUI (needs a TTY and an authenticated `gh`)
 
-# Run a single test
-swift test --filter ConfigLoaderTests/multiLineHosts
-
-# Build debug binary
-swift build
-
-# Build distributable .app bundle (ad-hoc signed, macOS only)
-./build-app.sh
-
-# Build release binary only (no .app bundle)
-swift build -c release --product GhDashboard
+# cross-platform sanity checks from any host (no linker needed)
+rustup target add x86_64-unknown-linux-gnu x86_64-pc-windows-msvc
+cargo clippy --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 ```
 
-Tests use the `swift-testing` package (not XCTest) because Command Line Tools don't ship `XCTest`. The `swift-testing` package deprecation warnings are cosmetic — the package is still required since CLT Swift 6.3 ships the `Testing` module headers but not `_TestingInternals`.
+Set `GH_DASHBOARD_SNAPSHOT=/some/tmp/file.json` when running manually to avoid touching the real cache
+(and to avoid notification banners on the first refresh).
 
 ## Architecture
 
-Two targets: **Core** (pure Swift library, no SwiftUI) and **GhDashboard** (SwiftUI app that depends on Core).
-
-### Core
-
-- **Config/** — reads a TOML config file (via Yams). `ConfigLoader` is the entry point; `TomlConfigParsing` handles the raw TOML-to-struct mapping. `MyDoDIssuesSettings` and `IssueQueueSettings` are optional tabs; when absent from config the view model hides those sections entirely.
-- **Credentials/** — `CredentialStore` reads GitHub tokens from the macOS keychain (the same keychain entries written by the `gh` CLI).
-- **GitHub/** — `GraphQLClient` + `HTTPTransport` fire paginated GraphQL search queries. `GraphQLModels` decodes the raw response; `DashboardItem` is the app-level model produced from those responses.
-- **Persistence/** — `SnapshotStore` saves/loads a `PersistedSnapshot` (JSON) to `~/Library/Application Support/`. On a failed host refresh the cached items for that host are kept (merge-by-host strategy in `DashboardViewModel.refresh()`).
-- **Services/** — `DashboardServices` wires the protocol abstractions (`ConfigLoading`, `CredentialProviding`, `SnapshotPersisting`, `ItemFetching`) to their live implementations. All four are injected into `DashboardViewModel` for testability.
-
-### GhDashboard (SwiftUI app)
-
-- **`DashboardViewModel`** — single `@Observable` view model shared across the whole app. Owns `section` (active sidebar tab), `items` (all fetched items, all sections), `selectedItemID`, and search state. `filteredItems` filters by section; `groupedByHost` groups the result for display.
-- **`ContentView`** — `NavigationSplitView` with three columns: `SidebarView` | `ItemListView` | `DetailView`. The search overlay (`SearchOverlayView`) is layered via `ZStack`.
-- **`ItemListView`** — renders `groupedByHost` as a sectioned `List` bound to `$viewModel.selectedItemID`.
-- **`DetailView`** — read-only; renders the selected `DashboardItem` with markdown body/comments.
-- **`FontScaleSettings`** — `@Observable` injected via `@Environment`; drives `scaleEffect` on `ContentView` for Cmd+/- text sizing.
-
-### Data flow
+A single binary crate (`gh-dashboard`, edition 2024, MSRV 1.88). Data flow:
 
 ```
-TOML config → ConfigLoader → hosts + optional section settings
-                                  ↓
-gh keychain → CredentialStore → tokens per host
-                                  ↓
-GraphQL API → GraphQLClient → [DashboardItem] → SnapshotStore (cache)
-                                  ↓
-                          DashboardViewModel
-                                  ↓
-                  SidebarView / ItemListView / DetailView
+config.toml → config.rs ─┐
+                          ├→ github.rs (spawns `gh api graphql`) → [DashboardItem] → snapshot.rs (cache)
+gh CLI (auth, keychain) ──┘                                              ↓
+                                                                      app.rs (state + keys)
+                                                       change.rs → notify.rs        ↓
+                                                                               ui/ (ratatui)
 ```
 
-Refresh runs on a 5-minute timer in `startPeriodicRefresh()`, paused while the app is backgrounded (`scenePhase`). Per-host failures retain cached items for that host.
+- **`config.rs`** — real TOML parsing (`toml` crate). Accepts legacy/alias keys (`[my_dod_issues]`, `repo`,
+  `exclude_label`, …). Unknown tables are ignored, so one config file can carry other tools' settings.
+  `[tui]` holds theme settings.
+- **`github.rs`** — GraphQL search via `gh api graphql --hostname <host> --input -` (request body on stdin).
+  The `GraphQlRunner` trait lets tests script responses; `fetch_all` runs the section queries
+  concurrently, `fetch_section` pages through results. Retries 429/502/503 and transient network errors.
+- **`snapshot.rs`** — `snapshot.json` (schema v2, ISO8601 dates without fractional seconds, camelCase keys).
+  `merge_by_host` keeps cached items for hosts whose refresh failed. The macOS path and format are
+  compatible with the earlier SwiftUI app; don't change field names without bumping the schema version.
+- **`change.rs` / `notify.rs`** — pure diff between refreshes, then per-platform banners
+  (`osascript` / `notify-send` / PowerShell toast). `command_for(Platform, …)` is pure so all three
+  backends are unit-tested on every OS. Notification text must never be spliced into a shell command.
+- **`app.rs`** — all state and key handling, independent of rendering; returns `Action`s
+  (`Quit`, `Refresh`, `OpenUrl`) for the event loop in `main.rs`. No notifications when there was no
+  baseline snapshot.
+- **`theme.rs`** — semantic colour roles (`theme_roles!` macro generates the struct, `set()` and the
+  role list). The UI must only use theme roles, never hard-coded colours. `finalize()` applies
+  `NO_COLOR` and the truecolor→256-colour downgrade.
+- **`markdown.rs`** — pulldown-cmark → styled `Line`s. **`ui/`** — rendering (`mod.rs` layout + sidebar +
+  footer, `list.rs`, `detail.rs`, `overlays.rs`, `util.rs`).
+
+## Cross-platform rules
+
+- Never assume `/` separators, `$HOME`, or a macOS-only tool outside `notify.rs`/`snapshot.rs`/`config.rs`
+  path helpers. Use `directories` and `PathBuf`.
+- Filter only `KeyEventKind::Release` (Windows reports press *and* release).
+- Tests must not depend on the environment (`NO_COLOR`, `COLORTERM`, `XDG_CONFIG_HOME`, …).
 
 ## Changelog
 
-Maintain `changelog.md` alongside any notable change — new features, bug fixes, user-visible behavior changes, config or schema changes, and release-workflow changes. Add an entry under `## [Unreleased]` (grouped as **Added / Changed / Fixed / Removed**) in the same change as the code; promote `[Unreleased]` to a versioned section when tagging a release. Skip purely internal refactors, test-only changes, and doc tweaks that have no user impact.
+Maintain `changelog.md` alongside any notable change — new features, bug fixes, user-visible behavior changes,
+config or schema changes. Add an entry under `## [Unreleased]` (grouped as **Added / Changed / Fixed / Removed**)
+in the same change as the code. Skip purely internal refactors, test-only changes, and doc tweaks with no user impact.

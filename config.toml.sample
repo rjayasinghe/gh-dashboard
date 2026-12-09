@@ -1,7 +1,14 @@
-# ~/.config/gh-dashboard/config.toml
+# ~/.config/gh-dashboard/config.toml   (Windows: %APPDATA%\gh-dashboard\config.toml)
 
 [github]
 hosts = [
   "github.com",
   # "github.mycompany.com",
 ]
+
+# Optional: theme. Built-ins: default, dark, light, solarized, gruvbox, nord, catppuccin, mono
+# [tui]
+# theme = "nord"
+#
+# [tui.colors]
+# accent = "#ff9e64"

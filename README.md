@@ -1,62 +1,56 @@
 # gh-dashboard
 
-A native macOS app that aggregates your GitHub pull requests and issues across multiple GitHub hosts (github.com and GitHub Enterprise Server instances) into a single dashboard.
+A terminal dashboard that aggregates your GitHub pull requests and issues across multiple GitHub
+hosts (github.com and GitHub Enterprise Server instances) into one place. Written in Rust with
+[ratatui](https://ratatui.rs); runs on macOS, Linux and Windows.
 
-Built with SwiftUI and targeting macOS 14+.
+- Three panes: sections, items grouped by host, and an item detail view with markdown body and comments.
+- Uses the [`gh` CLI](https://cli.github.com) for all GitHub access, so authentication, the OS keychain
+  and Enterprise hosts work exactly as they do for `gh`.
+- Search across everything, vim-style keys, 5-minute auto-refresh, desktop notifications.
+- Themeable: eight built-in themes, per-colour overrides and custom theme files.
 
 ## Prerequisites
 
-- macOS 14 (Sonoma) or later
-- [Swift](https://www.swift.org) 6.0+ (included with Xcode or Command Line Tools)
-- [gh CLI](https://cli.github.com) authenticated for each host you want to use
+- [Rust](https://rustup.rs) 1.88+ (to build)
+- [`gh` CLI](https://cli.github.com) on `PATH`, authenticated for each host you want to use
 
 ## Authentication
 
-The app reads OAuth tokens from the gh CLI's credential store (`~/.config/gh/hosts.yml`), so you must authenticate with `gh` before using the dashboard.
-
-**github.com**
-
 ```sh
-gh auth login
+gh auth login                                   # github.com
+gh auth login --hostname github.mycompany.com   # GitHub Enterprise Server
+gh auth status --hostname github.mycompany.com  # verify
 ```
 
-Follow the prompts — choose HTTPS and authenticate via browser or token.
+The queries need the `repo` and `read:org` scopes (granted automatically by browser OAuth).
+No tokens are stored by gh-dashboard.
 
-**GitHub Enterprise Server**
-
-```sh
-gh auth login --hostname github.mycompany.com
-```
-
-Replace `github.mycompany.com` with your instance's hostname. You'll need a personal access token with `repo` and `read:org` scopes, or browser-based OAuth if your instance supports it.
-
-**Verify authentication**
+## Build and run
 
 ```sh
-gh auth status                            # check github.com
-gh auth status --hostname github.mycompany.com   # check an enterprise host
+cargo run --release
+# or install it into ~/.cargo/bin
+cargo install --path .
+gh-dashboard --help
 ```
 
-**Token scopes required**
-
-The app queries pull requests and issues via GraphQL. Your token needs at minimum:
-- `repo` — read access to repositories (includes PRs and issues)
-- `read:org` — required if you want items from org-owned repositories
-
-If you authenticated via browser OAuth, these scopes are granted automatically.
+| Option | Meaning |
+|---|---|
+| `-c, --config <PATH>` | Config file (default: see below, or `$GH_DASHBOARD_CONFIG`) |
+| `-t, --theme <NAME>` | Theme, overriding `[tui] theme` |
+| `--list-themes` | List built-in themes and the customisable colour roles |
 
 ## Configuration
 
-Create the config file at `~/.config/gh-dashboard/config.toml`
-(a [`config.toml.sample`](config.toml.sample) is included at the repo root):
+Create the config file (a [`config.toml.sample`](config.toml.sample) is included):
 
-```sh
-mkdir -p ~/.config/gh-dashboard
-```
+| Platform | Default location |
+|---|---|
+| macOS, Linux | `$XDG_CONFIG_HOME/gh-dashboard/config.toml`, falling back to `~/.config/gh-dashboard/config.toml` |
+| Windows | `%APPDATA%\gh-dashboard\config.toml` |
 
 ```toml
-# ~/.config/gh-dashboard/config.toml
-
 [github]
 hosts = [
   "github.com",
@@ -64,205 +58,144 @@ hosts = [
 ]
 ```
 
-Only the hosts listed here will be contacted. The app reads their OAuth tokens
-from the gh CLI config (`~/.config/gh/hosts.yml`) — no tokens are stored in the
-dashboard config file.
+Only the hosts listed here are contacted. Unknown tables in the file are ignored.
 
-### “My issues” tab (optional filter)
+### “My issues” tab (optional)
 
-Besides the usual **Issues** tab (open issues assigned to you across your configured hosts), you can enable a second **My issues** tab that runs a **single-repository** GitHub search: open issues assigned to you, with configurable **excluded labels**.
-
-**The tab is hidden and that query is not run** unless you add a **`[my_issues]`** or legacy **`[my_dod_issues]`** table with both **`host`** and **`repository`** set (hostname only, not a full `https://…` URL). The hostname must appear under **`[github] hosts`**, and you must authenticate it with `gh`.
-
-Optional keys under that table only apply when the tab is enabled; **`exclude_labels`** may be omitted (no label exclusions).
-
-The legacy table name **`[my_dod_issues]`** is still accepted and behaves the same as **`[my_issues]`**.
-
-### `[my_issues]` parameters
-
-When the **`[my_issues]`** (or **`[my_dod_issues]`**) table is present, **`host`** and **`repository`** are **required**; otherwise the tab stays off. Other keys are optional.
+A second issues tab that runs a **single-repository** search: open issues assigned to you, minus
+excluded labels. The tab is hidden and the query is not run unless **`host`** and **`repository`**
+are set under `[my_issues]` (the legacy name `[my_dod_issues]` is also accepted). `host` is a
+hostname only (no `https://`) and must be listed in `[github] hosts`.
 
 | Key | Meaning |
-|-----|--------|
-| **`host`** | **Required.** GitHub **hostname only** for this query (e.g. `github.com` or `github.example.org`). Do not include `https://` or a path. Must match an entry in `[github] hosts`. |
-| **`repository`** or **`repo`** | **Required.** Repository in `owner/name` form (GitHub “name with owner”), e.g. `acme/mobile-app`. |
-| **`exclude_labels`** | Comma-separated list of label names. Any issue that has **at least one** of these labels is omitted from the tab. Each entry becomes a separate `-label:"…"` term in the underlying search. Whitespace around commas is ignored. |
-| **`exclude_label`** (legacy) | Same rules as **`exclude_labels`**; use one or the other. |
-
-**Example (fictional company and product)**
+|---|---|
+| `host` | **Required.** Hostname, e.g. `github.example.org`. |
+| `repository` or `repo` | **Required.** `owner/name`. |
+| `exclude_labels` (or legacy `exclude_label`) | Comma-separated labels; issues with any of them are omitted. |
 
 ```toml
-[github]
-hosts = [
-  "github.com",
-  "github.example.org",
-]
-
 [my_issues]
 host = "github.example.org"
 repository = "acme/mobile-app"
 exclude_labels = "waiting on reporter, blocked external"
 ```
 
-Authenticate the enterprise host like any other:
-
-```sh
-gh auth login --hostname github.example.org
-```
-
-**Another example** on github.com only:
-
-```toml
-[github]
-hosts = [ "github.com" ]
-
-[my_issues]
-host = "github.com"
-repository = "contoso/docs"
-exclude_labels = "triage, question"
-```
-
-You can also write `repo = "contoso/docs"` instead of `repository`.
-
 ### “Issue queue” tab (optional)
 
-A third optional tab lists **open issues with no assignee** in a single repository, where the issue has **at least one** of the labels listed in **`include_labels`** (comma-separated; combined with **`OR`** in GitHub search). **`host`** (hostname only), **`repository`**, and **`include_labels`** are all **required** when you use **`[issue_queue]`**; otherwise the tab stays hidden and nothing is fetched.
-
-The same rules apply as for **My issues**: the hostname must be in **`[github] hosts`**, and you authenticate with `gh` for that host.
-
-### `[issue_queue]` parameters
-
-| Key | Meaning |
-|-----|--------|
-| **`host`** | **Required.** Same as **`[my_issues]`** — hostname only, must match **`[github] hosts`**. |
-| **`repository`** or **`repo`** | **Required.** `owner/name` for the repository to search. |
-| **`include_labels`** | **Required.** Comma-separated label names. An issue is listed if it has **any** of these labels. |
-| **`include_label`** (legacy) | Same comma-separated parsing as **`include_labels`**. |
-
-**Example**
+Open issues with **no assignee** in one repository that carry **at least one** of the listed labels.
+**`host`**, **`repository`** (or `repo`) and **`include_labels`** (comma-separated, matched with `OR`)
+are all required; otherwise the tab stays hidden.
 
 ```toml
-[github]
-hosts = [ "github.example.org" ]
-
 [issue_queue]
 host = "github.example.org"
 repository = "acme/support-tickets"
 include_labels = "ready for triage, needs review"
 ```
 
-## Build & run
+### Notifications
 
-### Run directly with Swift
-
-```sh
-swift build
-swift run GhDashboard
+```toml
+[notifications]
+enabled = true        # master switch
+new_items = true      # an item appeared
+updates = true        # an item was updated
+comments = true       # a new comment (one banner per comment)
+state_changes = true  # open → merged/closed, draft ↔ ready
 ```
 
-Or open `Package.swift` in Xcode for previews and the full IDE experience.
+All categories are on by default. At most 10 banners are sent per refresh, plus a summary. Nothing
+is sent when there is no cached snapshot to compare against (first run). Banners use `osascript` on
+macOS, `notify-send` on Linux/BSD (install `libnotify`) and a PowerShell toast on Windows; if the tool
+is missing, notifications are silently skipped. Changed items are also marked with `●` in the list
+until you select them.
 
-### Build a .app bundle
+### Themes
 
-```sh
-./build-app.sh
+Built-in: `default` (ANSI colours — follows your terminal palette), `dark`, `light`, `solarized`,
+`gruvbox`, `nord`, `catppuccin`, `mono`.
+
+```toml
+[tui]
+theme = "nord"
+# theme_file = "~/.config/gh-dashboard/themes/example.toml"
+
+# Override individual roles on top of the theme (and theme_file):
+[tui.colors]
+accent = "#ff9e64"
+review_changes = "red"
 ```
 
-This produces `GhDashboard.app` at the repo root — ad-hoc signed and ready to run. To install:
+Colour values are `#rrggbb`, ANSI names (`red`, `lightblue`, `darkgray`, …), 0–255 palette indices, or
+`default`. Roles: `fg`, `bg`, `muted`, `subtle`, `accent`, `border`, `border_focused`, `selection_bg`,
+`success`, `warning`, `error`, `draft`, `state_open`, `state_closed`, `state_merged`, `review_approved`,
+`review_changes`, `review_pending`, `comment_author`, `label_fg`, `label_bg`, `link`, `code`,
+`heading`, `flag`. See [`themes/example.toml`](themes/example.toml) for a theme file.
 
-```sh
-cp -r GhDashboard.app /Applications/
-open /Applications/GhDashboard.app
-```
+Resolution order: `--theme` > `[tui] theme` > `default`; then `theme_file`, then `[tui.colors]`
+(a `--theme` flag skips `theme_file`). `T` switches to a plain built-in theme without overrides.
+`NO_COLOR` forces the `mono` theme, and RGB colours are mapped to the 256-colour palette when the
+terminal does not advertise truecolor (`COLORTERM=truecolor`, Windows Terminal, iTerm2, WezTerm, …).
 
-If macOS refuses the first open, use **Control-click the app → Open** (see **First launch: Gatekeeper** under Releases below).
+## Keys
 
-### Releases
+| Key | Action |
+|---|---|
+| `j` / `k`, `↓` / `↑` | Move selection (scrolls the detail pane / changes section when that pane has focus) |
+| `g` / `G` | First / last |
+| `h` / `l`, `←` / `→` | Move focus between sidebar, list and detail |
+| `Tab` / `Shift-Tab`, `1`–`5` | Next / previous section, jump to section |
+| `PgUp` / `PgDn`, `Ctrl-u` / `Ctrl-d` | Scroll the detail pane |
+| `o` / `Enter` | Open the selected item in the browser |
+| `/` or `Ctrl-f` | Search all items (title, repo, author, number, labels); `Enter` jumps to the result |
+| `r` / `F5` | Refresh now (also every 5 minutes) |
+| `T` | Cycle through the built-in themes |
+| `?` | Help |
+| `q` / `Ctrl-c` | Quit |
 
-Pushing a version tag (`v*`, for example `v1.1.0`) runs `.github/workflows/release.yml`: it attaches **`GhDashboard.zip`** (ZIP of the app bundle) and **`GhDashboard.dmg`** (compressed disk image). The Actions workflow permissions must allow **Read and write** for `GITHUB_TOKEN` on `contents`; otherwise uploads fail and no GitHub Release is created.
-
-#### First launch: Gatekeeper (no Apple Developer account needed)
-
-Release builds are **ad-hoc signed** for open distribution, so macOS may say it **cannot check the app for malicious software** the first time you open it. You do **not** need an Apple Developer membership. Use this workaround:
-
-1. **From the DMG:** double-click **`GhDashboard.dmg`** to mount it.
-2. In the Finder window, **Control-click** (or **right-click**) **`GhDashboard.app`**—do not double-click yet.
-3. Choose **Open** from the menu, then click **Open** in the security dialog.
-
-**If you already double-clicked and it was blocked:** open **System Settings → Privacy & Security**, scroll to the message about GhDashboard, and click **Open Anyway**.
-
-After you approve it once, you can open the app normally (double-click) including after copying **`GhDashboard.app`** to **Applications**.
-
-#### Optional (maintainers only): Developer ID and notarization
-
-To ship builds that pass Gatekeeper without the steps above, a maintainer would need an **Apple Developer Program** membership, **Developer ID** signing, and **notarization** in CI. Configure the **repository secrets** listed in **`scripts/sign-release-bundle.sh`** and `.github/workflows/release.yml` (`MACOS_CERTIFICATE_BASE64`, `MACOS_CERTIFICATE_PASSWORD`, and either App Store Connect API key variables or `APPLE_ID` / `APPLE_APP_SPECIFIC_PASSWORD` / `APPLE_TEAM_ID`). If those secrets are **unset**, releases stay ad-hoc signed and end users rely on the **first launch** workaround.
+Terminals narrower than 90 columns show the sidebar plus either the list or the detail pane
+(switch with `h` / `l`).
 
 ## Local cache
 
-Fetched data is cached locally at:
+Fetched items are cached so the list is populated instantly on start (`snapshot.json`, JSON):
 
-```
-~/Library/Application Support/GhDashboard/snapshot.json
-```
+| Platform | Location |
+|---|---|
+| macOS | `~/Library/Application Support/GhDashboard/` |
+| Linux | `~/.local/share/gh-dashboard/` |
+| Windows | `%LOCALAPPDATA%\gh-dashboard\` |
 
-Sync is **uni-directional** — data flows only from GitHub to the local cache, never
-the other way. On each successful refresh, items for that host are replaced in the
-cache. If a host's fetch fails (network error, expired token, etc.), its previously
-cached items are preserved so the dashboard stays populated. On launch, the cache is
-loaded immediately for an instant UI before the first network request completes.
+Override the file with `GH_DASHBOARD_SNAPSHOT`. Sync is one-way (GitHub → cache). If a host fails to
+refresh (network error, expired token, …) its previously cached items are kept. The macOS location
+and format are the same as the earlier SwiftUI app's, so an existing cache keeps working.
 
-## Tests
+## Platform notes
+
+- **Terminal font:** the UI uses a few Unicode symbols (`✔ ✖ ◔ ● ▸ ⠋`); use a font that has them
+  (any modern terminal font does). On Windows use Windows Terminal rather than legacy `conhost`.
+- **Browser:** `o` opens the item with the OS default handler (`open`, `xdg-open`, `start`).
+- **Linux notifications** need `notify-send` (package `libnotify-bin` / `libnotify`).
+
+## Development
 
 ```sh
-swift test
+cargo test
+cargo clippy --all-targets -- -D warnings
+cargo fmt
 ```
 
-Covers: GraphQL JSON decoding, review status derivation, comment ordering, TOML
-config loading (including optional **My issues** and **Issue queue** tables), `DashboardItem` properties and badges, snapshot round-trip
-encoding/decoding, `SnapshotStore` file I/O, merge-by-host cache preservation, change detection, and notification settings.
+CI runs these on Linux, macOS and Windows.
 
-## Architecture
-
-```
-.
-├── Package.swift
-├── build-app.sh               # Assembles GhDashboard.app bundle
-├── scripts/
-│   └── sign-release-bundle.sh # CI signing/notarization (optional)
-├── Sources/
-│   ├── GhDashboard/           # SwiftUI app (@main, views, view model)
-│   │   ├── GhDashboardApp.swift
-│   │   ├── DashboardViewModel.swift
-│   │   ├── FontScaleSettings.swift
-│   │   └── Views/
-│   │       ├── ContentView.swift
-│   │       ├── SidebarView.swift
-│   │       ├── ItemListView.swift
-│   │       ├── ItemRow.swift
-│   │       ├── DetailView.swift
-│   │       ├── SearchOverlayView.swift
-│   │       └── FlowLayout.swift
-│   └── Core/                  # Shared library (testable)
-│       ├── Config/            # TOML config loader + notification settings
-│       ├── Credentials/       # keychain + gh hosts.yml token reader
-│       ├── Foundation/        # JSON coding helpers
-│       ├── GitHub/            # GraphQL client, models, Codable types
-│       ├── Persistence/       # SnapshotStore — local cache read/write
-│       └── Services/          # DashboardServices, ChangeDetector, notifications
-└── Tests/
-    └── CoreTests/
-```
-
-## Keyboard shortcuts
-
-| Shortcut | Action |
+| Module | Role |
 |---|---|
-| `⌘R` | Refresh all hosts |
-| `⌘F` | Open search overlay |
-| `j` / `k` | Move selection down / up in list |
-| `o` | Open selected item in browser |
-| `⌘=` / `⌘-` | Increase / decrease font size |
-| `⌘0` | Reset font size |
+| `config.rs` | `config.toml` parsing (`[github]`, `[my_issues]`, `[issue_queue]`, `[notifications]`, `[tui]`) |
+| `github.rs` | `gh api graphql` client: query, paging and retry rules |
+| `snapshot.rs` | `snapshot.json` cache, merge-by-host |
+| `change.rs`, `notify.rs` | change detection and desktop banners |
+| `app.rs` | application state and key handling |
+| `theme.rs`, `markdown.rs` | themes; markdown to styled text |
+| `ui/` | rendering |
 
 ## Contributing
 
