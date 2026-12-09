@@ -4,8 +4,11 @@ All notable changes for this project are described in this file. Release tags re
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-09
+
 ### Added
 
+- **Homebrew tap**: install with `brew install rjayasinghe/tap/gh-dashboard` (builds from source and installs the `gh` CLI dependency). Tagged releases publish a GitHub release and update the tap formula automatically.
 - **Rust terminal UI** replaces the SwiftUI app, built with [ratatui](https://ratatui.rs). Same three-pane layout (sections sidebar, items grouped by host, detail pane with markdown body and comments), search overlay (`/`), vim-style keys, and a 5-minute auto-refresh. Runs on macOS and Linux (Windows is best-effort).
 - **`gh` CLI for GitHub access** (`gh api graphql`): authentication, the OS keychain and GitHub Enterprise hosts are handled by `gh`; no tokens are read or stored by the dashboard.
 - **Themes**: eight built-in themes (`default`, `dark`, `light`, `solarized`, `gruvbox`, `nord`, `catppuccin`, `mono`), selectable with `[tui] theme = "…"` or `--theme`, cyclable at runtime with `T`, with per-role overrides in `[tui.colors]` and custom theme files via `[tui] theme_file`. Honours `NO_COLOR` and falls back to 256 colours without truecolor support.
