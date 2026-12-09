@@ -2,7 +2,7 @@
 
 A terminal dashboard that aggregates your GitHub pull requests and issues across multiple GitHub
 hosts (github.com and GitHub Enterprise Server instances) into one place. Written in Rust with
-[ratatui](https://ratatui.rs); runs on macOS, Linux and Windows.
+[ratatui](https://ratatui.rs); runs on macOS and Linux (Windows is best-effort).
 
 - Three panes: sections, items grouped by host, and an item detail view with markdown body and comments.
 - Uses the [`gh` CLI](https://cli.github.com) for all GitHub access, so authentication, the OS keychain
@@ -185,7 +185,15 @@ cargo clippy --all-targets -- -D warnings
 cargo fmt
 ```
 
-CI runs these on Linux. macOS and Windows are not covered by CI; the code is portable Rust, and platform-specific parts (paths, notifications) are unit-tested on every OS.
+CI runs these on Linux. macOS is verified locally; Windows is best-effort and untested (the
+platform-specific parts — paths and notification commands — are unit-tested on every OS).
+
+A tracked pre-commit hook runs the same three commands before each commit that touches Rust code.
+Enable it once per clone:
+
+```sh
+git config core.hooksPath .githooks
+```
 
 | Module | Role |
 |---|---|
