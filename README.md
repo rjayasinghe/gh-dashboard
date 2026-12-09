@@ -10,9 +10,24 @@ hosts (github.com and GitHub Enterprise Server instances) into one place. Writte
 - Search across everything, vim-style keys, 5-minute auto-refresh, desktop notifications.
 - Themeable: eight built-in themes, per-colour overrides and custom theme files.
 
+## Install
+
+### Homebrew (macOS and Linux)
+
+```sh
+brew install rjayasinghe/tap/gh-dashboard
+```
+
+This builds from source and installs the `gh` CLI as a dependency. Authenticate `gh` as described
+below before the first run.
+
+### From source
+
+See [Build and run](#build-and-run).
+
 ## Prerequisites
 
-- [Rust](https://rustup.rs) 1.88+ (to build)
+- [Rust](https://rustup.rs) 1.88+ (to build from source; not needed with Homebrew)
 - [`gh` CLI](https://cli.github.com) on `PATH`, authenticated for each host you want to use
 
 ## Authentication
