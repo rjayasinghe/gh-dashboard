@@ -6,12 +6,12 @@ All notable changes for this project are described in this file. Release tags re
 
 ### Added
 
-- **Rust terminal UI** replaces the SwiftUI app, built with [ratatui](https://ratatui.rs). Same three-pane layout (sections sidebar, items grouped by host, detail pane with markdown body and comments), search overlay (`/`), vim-style keys, and a 5-minute auto-refresh. Runs on macOS, Linux and Windows.
+- **Rust terminal UI** replaces the SwiftUI app, built with [ratatui](https://ratatui.rs). Same three-pane layout (sections sidebar, items grouped by host, detail pane with markdown body and comments), search overlay (`/`), vim-style keys, and a 5-minute auto-refresh. Runs on macOS and Linux (Windows is best-effort).
 - **`gh` CLI for GitHub access** (`gh api graphql`): authentication, the OS keychain and GitHub Enterprise hosts are handled by `gh`; no tokens are read or stored by the dashboard.
 - **Themes**: eight built-in themes (`default`, `dark`, `light`, `solarized`, `gruvbox`, `nord`, `catppuccin`, `mono`), selectable with `[tui] theme = "…"` or `--theme`, cyclable at runtime with `T`, with per-role overrides in `[tui.colors]` and custom theme files via `[tui] theme_file`. Honours `NO_COLOR` and falls back to 256 colours without truecolor support.
 - **Cross-platform desktop notifications** for new items, updates, new comments and state changes, following the existing `[notifications]` settings: `osascript` on macOS, `notify-send` on Linux, a PowerShell toast on Windows. No banners are sent when there is no cached snapshot to compare with.
 - **Per-platform default paths**: config in `$XDG_CONFIG_HOME` / `~/.config/gh-dashboard` (`%APPDATA%\gh-dashboard` on Windows); cache in the platform data dir. The existing `config.toml` and the macOS `snapshot.json` keep working unchanged.
-- CI runs format, clippy and tests on Linux, macOS and Windows.
+- CI runs format, clippy and tests on Linux.
 
 ### Changed
 

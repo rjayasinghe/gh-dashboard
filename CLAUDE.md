@@ -19,6 +19,10 @@ cargo clippy --all-targets --target x86_64-pc-windows-msvc -- -D warnings
 Set `GH_DASHBOARD_SNAPSHOT=/some/tmp/file.json` when running manually to avoid touching the real cache
 (and to avoid notification banners on the first refresh).
 
+**Before every commit run `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings` and
+`cargo test --locked`** — see `AGENTS.md`. A tracked pre-commit hook does this
+(`git config core.hooksPath .githooks`).
+
 ## Architecture
 
 A single binary crate (`gh-dashboard`, edition 2024, MSRV 1.88). Data flow:
@@ -58,6 +62,7 @@ gh CLI (auth, keychain) ──┘                                              �
 - Never assume `/` separators, `$HOME`, or a macOS-only tool outside `notify.rs`/`snapshot.rs`/`config.rs`
   path helpers. Use `directories` and `PathBuf`.
 - Filter only `KeyEventKind::Release` (Windows reports press *and* release).
+- Support: macOS (verified locally) and Linux (CI). Windows is best-effort and untested.
 - Tests must not depend on the environment (`NO_COLOR`, `COLORTERM`, `XDG_CONFIG_HOME`, …).
 
 ## Changelog
